@@ -219,7 +219,117 @@
             /* Đảm bảo nằm trên các lớp khác */
         }
 
-        /* ... code cũ ... */
+        /* ====================== MOBILE OPTIMIZATION ====================== */
+        @media (max-width: 768px) {
+            /* Cây thông đã được JS đưa về giữa */
+
+            /* Lyrics chính giữa, đè lên cây thông */
+            #lyrics-panel {
+                position: absolute;
+                top: 50%;
+                left: 50%;
+                transform: translate(-50%, -50%);
+                width: 90%;
+                max-width: none;
+                padding: 0 20px;
+                text-align: center;
+                pointer-events: none;
+                z-index: 20;
+            }
+
+            .lyric-line {
+                font-size: 30px !important;
+                line-height: 1.4;
+                padding: 12px 20px;
+                background: rgba(0, 0, 0, 0.3);
+                /* Nền mờ nhẹ để chữ nổi bật hơn trên cây thông */
+                border-radius: 12px;
+                backdrop-filter: blur(4px);
+                /* Hiệu ứng mờ nền đẹp */
+                display: inline-block;
+                max-width: 100%;
+                box-sizing: border-box;
+            }
+
+            .lyric-line.active {
+                font-size: 36px !important;
+                background: rgba(0, 0, 0, 0.5);
+                padding: 18px 30px;
+                border-radius: 16px;
+                text-shadow:
+                    0 0 15px #ffd700,
+                    0 0 30px #ff8c00,
+                    0 0 50px #ff0000;
+                box-shadow: 0 0 30px rgba(255, 215, 0, 0.4);
+            }
+
+            /* Các dòng không active vẫn ẩn hoàn toàn */
+            .lyric-line:not(.active) {
+                opacity: 0;
+                position: absolute;
+                pointer-events: none;
+            }
+
+            /* Các nút bottom giữ nguyên – đã rất ổn */
+            .controls-wrapper,
+            .replay-wrapper {
+                position: absolute;
+                left: 50%;
+                transform: translateX(-50%);
+                text-align: center;
+                pointer-events: auto;
+            }
+
+            .controls-wrapper {
+                bottom: 80px;
+            }
+
+            .replay-wrapper {
+                bottom: 25px;
+            }
+
+            .upload-btn {
+                font-size: 12px;
+                padding: 14px 32px;
+                min-width: 200px;
+                border-radius: 8px;
+            }
+
+            .hint-text {
+                font-size: 10px;
+                margin-top: 10px;
+                opacity: 0.7;
+            }
+
+            #webcam-wrapper {
+                display: none !important;
+            }
+
+            #ui-layer {
+                padding: 15px;
+            }
+        }
+
+        @media (max-width: 480px) {
+            .lyric-line {
+                font-size: 26px !important;
+                padding: 10px 16px;
+            }
+
+            .lyric-line.active {
+                font-size: 30px !important;
+                padding: 14px 24px;
+            }
+
+            .controls-wrapper {
+                bottom: 70px;
+            }
+
+            .upload-btn {
+                min-width: 180px;
+                padding: 12px 28px;
+            }
+        }
     </style>
 
     <style>
@@ -341,6 +451,7 @@
         let scene, camera, renderer, composer;
         let mainGroup;
         let clock = new THREE.Clock();
+        let treeTargetX = 0;
         let particleSystem = [];
         let photoMeshGroup = new THREE.Group();
         let handLandmarker, video, webcamCanvas, webcamCtx;
@@ -459,8 +570,10 @@
 
             mainGroup = new THREE.Group();
             // Đặt cây bên TRÁI màn hình
-            mainGroup.position.x = -12;
+
             scene.add(mainGroup);
+            updateTreePosition();
+            mainGroup.position.x = treeTargetX;
         }
 
         function setupEnvironment() {
@@ -771,6 +884,7 @@
                 camera.updateProjectionMatrix();
                 renderer.setSize(window.innerWidth, window.innerHeight);
                 composer.setSize(window.innerWidth, window.innerHeight);
+                updateTreePosition();
             });
             document.getElementById('file-input').addEventListener('change', handleImageUpload);
             window.addEventListener('keydown', (e) => {
@@ -802,7 +916,18 @@
                 });
             }
         }
-
+        function updateTreePosition() {
+            if (window.innerWidth <= 768) {
+                treeTargetX = 0;  // Mobile: giữa màn hình
+            } else {
+                // Desktop: tính vị trí động dựa trên FOV thực tế
+                const aspect = window.innerWidth / window.innerHeight;
+                const tanHalfFov = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+                const halfHeight = CONFIG.camera.z * tanHalfFov;
+                const halfWidth = aspect * halfHeight;
+                treeTargetX = -halfWidth * 0.35;  // 0.35 ≈ -12 trên Full HD. Tăng lên 0.4 nếu muốn lệch trái mạnh hơn
+            }
+        }
         function animate() {
             requestAnimationFrame(animate);
             const dt = clock.getDelta();
@@ -824,6 +949,7 @@
             }
             mainGroup.rotation.y = STATE.rotation.y;
             mainGroup.rotation.x = STATE.rotation.x;
+            mainGroup.position.x = THREE.MathUtils.lerp(mainGroup.position.x, treeTargetX, 10 * dt);
             particleSystem.forEach(p => p.update(dt, STATE.mode, STATE.focusTarget));
             composer.render();
         }
